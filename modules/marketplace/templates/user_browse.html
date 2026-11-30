@@ -90,10 +90,34 @@
             </table>
         </div>
         {{else}}
-        <div class="text-center py-5">
+        <div class="text-center py-4">
             <i class="bi bi-bag display-1 text-muted mb-3"></i>
             <h5>{{t "marketplace.no_domains"}}</h5>
-            <p class="text-muted mb-0">{{t "marketplace.no_domains_desc"}}</p>
+            <p class="text-muted mb-4">{{t "marketplace.no_domains_desc"}}</p>
+
+            <p class="text-muted small mb-3">Other Ways to Connect</p>
+            <div class="d-flex justify-content-center gap-4 flex-wrap" id="connect-options">
+                <a href="/user/domains/new" class="connect-tile text-center text-decoration-none">
+                    <span class="connect-icon" data-line-icon="gb:domain-add"></span>
+                    <span class="connect-label">Add<br>Domain</span>
+                </a>
+                <a href="/user/domains/cpanel/connect" class="connect-tile text-center text-decoration-none">
+                    <span class="connect-icon" data-line-icon="cp:api_shell"></span>
+                    <span class="connect-label">Connect<br>cPanel</span>
+                </a>
+                <a href="/user/domains/namesilo" class="connect-tile text-center text-decoration-none">
+                    <span class="connect-icon has-badge" data-line-icon="gb:namesilo"></span>
+                    <span class="connect-label">Connect<br>NameSilo</span>
+                </a>
+                <a href="/user/domains/cloudflare" class="connect-tile text-center text-decoration-none">
+                    <span class="connect-icon has-badge" data-line-icon="gb:cloudflare"></span>
+                    <span class="connect-label">Connect<br>Cloudflare</span>
+                </a>
+                <a href="/user/domains/godaddy" class="connect-tile text-center text-decoration-none">
+                    <span class="connect-icon has-badge" data-line-icon="gb:godaddy"></span>
+                    <span class="connect-label">Connect<br>GoDaddy</span>
+                </a>
+            </div>
         </div>
         {{end}}
     </div>
@@ -324,13 +348,94 @@
     </div>
 </div>
 
+<style>
+.connect-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 1rem;
+    border-radius: 0.5rem;
+    color: var(--bs-body-color);
+    transition: background-color 0.15s;
+    min-width: 90px;
+}
+.connect-tile:hover {
+    background-color: var(--bs-tertiary-bg);
+    color: var(--bs-body-color);
+}
+.connect-icon {
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 0.5rem;
+    position: relative;
+}
+.connect-icon svg {
+    width: 100%;
+    height: 100%;
+}
+.connect-icon.has-badge::after {
+    content: 'API';
+    position: absolute;
+    top: -4px;
+    right: -8px;
+    font-size: 0.6rem;
+    font-weight: 600;
+    background: var(--bs-danger);
+    color: #fff;
+    padding: 1px 4px;
+    border-radius: 3px;
+}
+.connect-label {
+    font-size: 0.8rem;
+    line-height: 1.2;
+    color: var(--bs-secondary-color);
+}
+</style>
+
 <script>
 const balance = {{.Balance}};
 let purchaseModal, checkModal;
 
+const LINE_ICON_SETS = {
+    'cp': '/static/icons/cpanel-jupiter/',
+    'gb': '/static/icons/guardbot/'
+};
+const lineIconCache = {};
+
+function lineIconUrl(icon) {
+    const [prefix, name] = icon.split(':');
+    const base = LINE_ICON_SETS[prefix];
+    return base ? base + name + '.svg' : null;
+}
+
+async function loadLineIcons(container) {
+    const placeholders = Array.from(container.querySelectorAll('[data-line-icon]'));
+    const urls = [...new Set(placeholders.map(el => lineIconUrl(el.dataset.lineIcon)).filter(Boolean))];
+    await Promise.all(urls.filter(url => !lineIconCache[url]).map(async url => {
+        try {
+            const res = await fetch(url);
+            if (res.ok) lineIconCache[url] = await res.text();
+        } catch {}
+    }));
+    for (const el of placeholders) {
+        const url = lineIconUrl(el.dataset.lineIcon);
+        if (url && lineIconCache[url]) {
+            el.innerHTML = lineIconCache[url];
+            delete el.dataset.lineIcon;
+        }
+    }
+}
+
 document.addEventListener('DOMContentLoaded', function() {
     purchaseModal = new bootstrap.Modal(document.getElementById('purchaseModal'));
     checkModal = new bootstrap.Modal(document.getElementById('checkModal'));
+
+    // Load connect option icons
+    const connectOptions = document.getElementById('connect-options');
+    if (connectOptions) loadLineIcons(connectOptions);
 
     // Check domain button (event delegation for DataTables compatibility)
     document.addEventListener('click', async (e) => {
