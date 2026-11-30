@@ -565,23 +565,28 @@ func (m *Module) getOnboardingStatus(user *ctx.User, domainCount int64, subStatu
 }
 
 func (m *Module) apiDismissOnboarding(w http.ResponseWriter, r *http.Request) {
-	userID := ctx.GetUserID(r)
+	user := ctx.GetUser(r)
+	userID := user.ID
 
 	// Check if all steps are complete
-	status := m.getOnboardingStatus(ctx.GetUser(r), 0, "")
+	status := m.getOnboardingStatus(user, 0, "")
 
 	// Re-check with actual data
 	var domainCount int64
 	m.DB().Get(&domainCount, `SELECT COUNT(*) FROM domains WHERE user_id = $1 AND is_shared = FALSE`, userID)
 
 	var subStatus string
-	m.DB().Get(&subStatus, `
-		SELECT CASE WHEN expires_at > NOW() THEN 'active' ELSE 'expired' END
-		FROM subscriptions WHERE user_id = $1
-		ORDER BY expires_at DESC LIMIT 1
-	`, userID)
+	if user.IsAdmin() {
+		subStatus = "active" // Admins bypass subscription requirement
+	} else {
+		m.DB().Get(&subStatus, `
+			SELECT CASE WHEN expires_at > NOW() THEN 'active' ELSE 'expired' END
+			FROM subscriptions WHERE user_id = $1
+			ORDER BY expires_at DESC LIMIT 1
+		`, userID)
+	}
 
-	status = m.getOnboardingStatus(ctx.GetUser(r), domainCount, subStatus)
+	status = m.getOnboardingStatus(user, domainCount, subStatus)
 
 	if !status.CanDismiss {
 		w.Header().Set("Content-Type", "application/json")
